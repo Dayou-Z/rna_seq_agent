@@ -1,0 +1,11 @@
+name: nf_base
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - nextflow=25.10.4
+  - openjdk=17
+  - sra-tools
+  - salmon=1.10.3
+  - fastqc
+  - multiqc

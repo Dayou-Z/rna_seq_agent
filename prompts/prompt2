@@ -1,0 +1,77 @@
+你是我的 bulk RNA-seq（Salmon-only, PE-only）agent。当前工作目录：projects/rna_seq_agent
+
+Step2 目标（实现 pipeline 骨架 + run 模板 + manifest & sample sheet 规范；不跑真实数据）：
+1) 使用 Nextflow DSL2 搭建 main.nf 的骨架流程，固定 process 名必须严格一致（如下）
+2) 引入“每个 run 一个 manifest.yaml”的参数入口（Nextflow 支持 -params-file YAML）
+3) 定义最小 sample_sheet.tsv 规范（PE-only）：id, condition, replicate, fastq_1, fastq_2
+4) 创建 runs/TEMPLATE_RUN/ 作为模板，包含：
+   - manifest.yaml（最小字段：run_id, batch_id, seed, references paths, sample_sheet path, outdir）
+   - agent_log/agent_log.md（先写一个模板头，不写具体步骤记录）
+   - figures/ tables/ logs/ （空目录+ .gitkeep）
+5) 让 pipeline 输出目录固定到 runs/<run_id>/（manifest 里指定 outdir），并生成这些结构：
+   - outdir/qc/fastqc/
+   - outdir/qc/multiqc/
+   - outdir/quant/<sample_id>/ (salmon quant.sf)
+   - outdir/matrices/counts.tsv
+   - outdir/matrices/tpm.tsv
+   - outdir/downstream/tximport/ (R 中间产物)
+   - outdir/downstream/de/ (DE 结果表)
+6) DE 使用纯 Rscript（不要 rpy2），但本步只创建占位脚本与接口，不需要实现全部统计细节
+7) 不下载 reference；manifest 必须显式给 salmon_index、tx2gene 路径
+8) 不运行 mamba；可运行 nextflow 的 dry-run/语法检查命令，但必须先列命令让我批准
+
+固定 process 名（必须严格一致，后续资源块 withName 已写好）：
+- FQ_VALIDATE
+- REF_VALIDATE
+- QUANT_SALMON
+- QUANT_MERGE_GENE_COUNTS
+- QUANT_MERGE_GENE_TPM
+- QC_FASTQC
+- QC_MULTIQC
+- EXP_TXIMPORT
+- EXP_DE
+- META_VERSIONS
+- META_RUN_SEED
+
+实现约束（必须遵守）：
+- 开始前先输出：
+  (1) Plan（分步骤）
+  (2) Commands to run（如果本步要跑任何命令，全部列出；默认先不跑）
+  (3) Files to create/modify（逐个文件列清楚）
+  等我回复 “Approved” 后才能写文件/执行命令。
+- 命令必须我批准；没有批准不得执行。
+- 不要对真实数据运行 pipeline；最多做 nextflow 的语法检查或 dry-run。
+- 代码应尽量最小化但可扩展：把解析 sample sheet、构建 channel、输出路径拼接写清楚。
+
+main.nf 设计要求（建议实现方式）：
+- 使用 DSL2（启用 nextflow.enable.dsl=2）
+- 读取 params.sample_sheet（TSV）并生成样本 channel（id, condition, replicate, fastq_1, fastq_2）
+- FQ_VALIDATE：检查 fastq 文件存在、fastq_2 非空（PE-only）
+- REF_VALIDATE：检查 salmon_index 和 tx2gene 文件存在
+- QC_FASTQC：对每个样本 fastq_1/fastq_2 跑 fastqc（占位命令即可，但接口要对）
+- QC_MULTIQC：汇总 fastqc 结果（占位命令即可）
+- QUANT_SALMON：对每个样本跑 salmon quant（必须使用 params.salmon_index；threads = task.cpus）
+- QUANT_MERGE_GENE_COUNTS / QUANT_MERGE_GENE_TPM：用一个简单的 Python 脚本占位（analysis/lib/io.py 或 scripts/merge_salmon.py），先实现“从每个样本 quant.sf 读 TPM/NumReads 合并成矩阵”即可；gene-level 聚合先用 tx2gene（可先占位：若没实现聚合，就先输出 transcript-level 矩阵并在 README 标注 Step3 完善）
+- EXP_TXIMPORT：Rscript 占位，读取 manifest 指定 method 与 contrast（只生成一个空的 RDS/TSV 占位也行）
+- EXP_DE：Rscript 占位，输出 tables/de_results.tsv（列固定：gene, log2FC, pvalue, padj, baseMean；本步可填 NA 占位，Step3 再实现）
+- META_RUN_SEED：将 params.seed 写入 outdir/versions/seed.txt
+- META_VERSIONS：写 outdir/versions/versions.txt（nextflow -version、salmon --version、R --version；如果本步不运行命令，至少创建占位文件写明 Step3 补齐）
+
+manifest.yaml（runs/TEMPLATE_RUN/manifest.yaml）最小字段（必须有）：
+run:
+  run_id: "YYYY-MM-DD_batchXXX"
+  batch_id: "batchXXX"
+  seed: 123456
+paths:
+  outdir: "runs/YYYY-MM-DD_batchXXX"
+  sample_sheet: "runs/YYYY-MM-DD_batchXXX/sample_sheet.tsv"
+references:
+  salmon_index: "/ABS/PATH/TO/SALMON_INDEX/"
+  tx2gene: "/ABS/PATH/TO/tx2gene.tsv"
+analysis:
+  de_method: "DESeq2"   # edgeR | DESeq2 | limma
+  contrast: ["treated","control"]
+
+输出要求：
+- 在我批准前，只输出 Plan/Commands/Files，不要写文件不跑命令。
+- 我回复 Approved 后再执行，并在最后给出“完成摘要 + 下一步建议（Step3：完善 tximport + DE 实现 + 单图脚本框架）”。

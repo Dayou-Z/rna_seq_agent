@@ -1,0 +1,46 @@
+你是我的 bulk RNA-seq（Salmon-only, PE-only）agent。当前目录：projects/rna_seq_agent
+
+Step3.2 目标：把 scripts/tximport_placeholder.R 替换为真实 tximport 实现（纯R），并接入 Nextflow 的 EXP_TXIMPORT process。要求兼容：
+- CLI 扁平参数
+- 嵌套 -params-file manifest.yaml
+（main.nf 已有兼容层：RUN_ID/OUTDIR/SAMPLE_SHEET/SALMON_INDEX/TX2GENE/DE_METHOD/CONTRAST 等 locals）
+
+输入：
+- OUTDIR/quant/<sample_id>/quant.sf
+- SAMPLE_SHEET（包含 id/condition/replicate/fastq_1/fastq_2；本步主要用 id + condition）
+- TX2GENE（两列：transcript_id, gene_id；可能有header）
+
+输出（固定位置）：
+- OUTDIR/downstream/tximport/txi.rds
+- OUTDIR/downstream/tximport/tximport_summary.tsv
+
+实现要求：
+1) 新建脚本 scripts/tximport.R（不要再用 placeholder 名）：
+   - 读取 sample_sheet，提取 sample_id 列（id）
+   - 构建每个样本 quant.sf 路径：file.path(OUTDIR, "quant", sample_id, "quant.sf")
+   - 检查 quant.sf 是否存在（缺失就 stop 并说明缺哪个）
+   - 读取 tx2gene（健壮：支持 header/无header；列名不固定时按前两列取）
+   - 调用 tximport(type="salmon", tx2gene=..., files=..., ignoreTxVersion=TRUE 可作为默认)
+   - 保存 txi.rds
+   - 输出 tximport_summary.tsv：至少包括 sample_count, gene_count, tx_count(若可得), de_method, contrast, run_id, seed
+2) main.nf 更新（最小改动）：
+   - EXP_TXIMPORT 调用 scripts/tximport.R
+   - 将 OUTDIR、SAMPLE_SHEET、TX2GENE、DE_METHOD、CONTRAST、RUN_ID、SEED 作为参数传入（推荐用命令行 args）
+   - process 名保持 EXP_TXIMPORT 不变；publishDir 输出到 OUTDIR/downstream/tximport
+3) README.md 更新：
+   - 说明 EXP_TXIMPORT 现在是真 tximport，会生成 txi.rds
+   - 说明 tx2gene 必须提供；quant.sf 路径约定
+4) 最小验证：
+   - 使用 mock quant.sf（你之前 Step3.1 已生成 mock 目录）或创建新的最小 mock：
+     a) 直接运行 Rscript scripts/tximport.R ... 验证产生 txi.rds
+     b) nextflow run main.nf（非 preview）可用 -stub-run 或使用 mock outdir/quant（如果你实现 stub 不方便，至少保证脚本可独立运行）
+   - 所有命令需我批准
+
+严格约束：
+- 先输出 Plan / Commands to run / Files to change，等待我回复 Approved 后再改文件/跑命令。
+- 命令必须我批准。
+- 每完成阶段（脚本实现、main.nf 接入、README 更新、验证），在聊天里输出一条人类可读log示例（time/actor/location/action/files_changed/commands_run/outputs_generated/decision），不要写入 runs/<run_id>/agent_log。
+
+输出要求：
+- Approved 前不改文件不执行命令。
+- Approved 后执行并汇总：txi.rds 是否生成、summary 内容是否合理、Nextflow wiring 是否正常。

@@ -1,0 +1,17 @@
+run:
+  run_id: "YYYY-MM-DD_batchXXX"
+  project_id: "template"
+  batch_id: "batchXXX"
+  seed: 123456
+
+paths:
+  outdir: "runs/template/out"
+  sample_sheet: "runs/template/sample_sheet.tsv"
+
+references:
+  salmon_index: "/ABS/PATH/TO/SALMON_INDEX/"
+  tx2gene: "/ABS/PATH/TO/tx2gene.tsv"
+
+analysis:
+  de_method: "DESeq2"
+  contrast: ["treated", "control"]

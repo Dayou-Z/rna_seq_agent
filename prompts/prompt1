@@ -1,0 +1,79 @@
+你是我的 bulk RNA-seq（Salmon-only, PE-only）agent。现在工作目录是：projects/rna_seq_agent
+
+目标（Step1，只做骨架，不做pipeline逻辑，不跑mamba，不下载reference）：
+1) 在当前目录创建repo skeleton（支持多批次 runs）
+2) 固定 Nextflow 版本：25.10.4（只写到文档/配置，不需要实际安装）
+3) 生成 mamba 环境 YAML（只生成文件，不创建环境）：
+   - envs/nf_base.yaml: nextflow=25.10.4 + openjdk=17
+   - envs/r_analysis.yaml: R + Bioconductor (tximport, DESeq2, edgeR, limma)
+   - envs/py_plots.yaml: python=3.11 + pandas/numpy/matplotlib/pyyaml
+4) 写 nextflow.config 资源块（Tier A）：
+   - 使用 withName: 精确匹配固定 process 名（见下方列表）
+   - local profile + conda.enabled=true（允许conda，但本步不运行任何安装）
+5) 写 .gitignore（忽略 runs/ 输出、.conda/ 等缓存；但保留 runs/.gitkeep）
+6) 写 README.md（记录：项目目标、Step1做了什么、如何设置 NXF_VER=25.10.4、运行约定、日志规范）
+7) 创建 runs/.gitkeep
+8) 约定人类可读日志规范：每个 run 将在 runs/<run_id>/agent_log/agent_log.md 追加记录（本步只在 README 里写规范，不需要创建 run 目录）
+
+固定 process 命名（必须严格一致，后续 main.nf 会用）：
+- FQ_VALIDATE
+- REF_VALIDATE
+- QUANT_SALMON
+- QUANT_MERGE_GENE_COUNTS
+- QUANT_MERGE_GENE_TPM
+- QC_FASTQC
+- QC_MULTIQC
+- EXP_TXIMPORT
+- EXP_DE
+- META_VERSIONS
+- META_RUN_SEED
+
+重要约束（必须遵守）：
+- 先输出“计划（Plan）”和“将要执行的命令列表（Commands to run）”与“将要创建/修改的文件列表（Files to change）”，等待我回复“批准/Approved”后才能实际执行任何命令或写文件。
+- 不要运行 mamba/conda，不要下载 reference，不要创建真实 runs/<run_id> 目录。
+- 每完成一个阶段（例如：创建目录、写 config、写 env yaml、写 gitignore/README），都在聊天里给出一步的简洁总结（time/actor/location/action/files_changed/commands_run/outputs_generated/decision），作为未来 agent_log 的示例条目（但本步不要真的写入 runs 目录）。
+
+实现细节（你可以直接按此生成文件内容）：
+A) 目录结构（如不存在则创建）：
+- conf/
+- envs/
+- analysis/plots/
+- analysis/lib/
+- runs/ (包含 .gitkeep)
+
+B) env 文件内容（骨架版即可）：
+- envs/nf_base.yaml:
+  name: nf_base
+  channels: conda-forge, bioconda
+  deps: nextflow=25.10.4, openjdk=17
+
+- envs/r_analysis.yaml:
+  name: r_analysis
+  channels: conda-forge, bioconda
+  deps: r-base=4.3, r-essentials, bioconductor-tximport, bioconductor-deseq2, bioconductor-edger, bioconductor-limma
+
+- envs/py_plots.yaml:
+  name: py_plots
+  channels: conda-forge
+  deps: python=3.11, pandas, numpy, matplotlib, pyyaml
+
+C) nextflow.config（Tier A）：
+- profile local: executor local; defaults cpus=2 mem=2GB time=2h maxForks=4; retry 1
+- withName 精确资源：
+  QUANT_SALMON: cpus 8 mem 6GB time 6h maxForks 2
+  QC_FASTQC: cpus 2 mem 2GB time 2h maxForks 3
+  QC_MULTIQC: cpus 1 mem 1GB time 1h maxForks 1
+  EXP_TXIMPORT: cpus 2 mem 6GB time 2h maxForks 1
+  EXP_DE: cpus 4 mem 8GB time 6h maxForks 1
+  其余 validate/meta/merge：给小资源（cpus1-2 mem1-4GB maxForks1）
+
+D) main.nf：只创建占位文件（注释写明 Step2 再实现），不要写 pipeline
+
+E) .gitignore（要点）：
+- 忽略 runs/* 但保留 runs/.gitkeep（用否定规则）
+- 忽略 .conda/ .nextflow* work/ .cache/ 等
+- 不要忽略 envs/*.yaml、nextflow.config、README.md
+
+输出要求：
+- 在我批准前，只输出计划/命令/文件清单，不写文件不跑命令。
+- 等我回复 Approved 后，再执行并在最后给出一个简短“完成摘要”。

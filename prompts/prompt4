@@ -1,0 +1,33 @@
+你是我的 bulk RNA-seq（Salmon-only, PE-only）agent。当前目录：projects/rna_seq_agent
+
+任务：实现方案B——保留嵌套 params-file manifest（run/paths/references/analysis），并在 main.nf 加入兼容层，使以下两种调用都能通过：
+A) CLI 扁平参数：
+   --run_id --seed --outdir --sample_sheet --salmon_index --tx2gene --de_method --contrast
+B) -params-file runs/TEMPLATE_RUN/manifest.yaml（嵌套结构）：
+   run.run_id, run.seed
+   paths.outdir, paths.sample_sheet
+   references.salmon_index, references.tx2gene
+   analysis.de_method, analysis.contrast
+
+目标：
+1) main.nf 顶部新增一个“参数解析层”（建议用闭包函数 getParam / getNested）：
+   - 优先读取扁平 params（例如 params.run_id）
+   - 若不存在，再读取嵌套（例如 params.run?.run_id）
+   - 最终把这些解析结果赋值到局部变量：
+     RUN_ID, SEED, OUTDIR, SAMPLE_SHEET, SALMON_INDEX, TX2GENE, DE_METHOD, CONTRAST
+2) 所有“Missing required param: run.run_id / paths.outdir ...” 的检查，改为对上述解析后的变量做检查；
+   不要再直接检查 params.run.run_id 这种硬路径。
+3) 保持你之前的 containsKey 安全解析风格（避免 NPE/未定义告警）。
+4) 更新 README.md 里“参数入口说明”：注明支持两种模式（CLI flat / params-file nested）并给最小示例。
+5) 不改 runs/TEMPLATE_RUN/manifest.yaml 的嵌套结构（假设它已经是 run/paths/references/analysis），如果发现模板不是嵌套结构，请只做最小修复使其符合嵌套结构（不要改字段名）。
+
+严格约束：
+- 先输出 Plan / Commands to run / Files to change，等待我回复 Approved 后再改文件/跑命令。
+- 命令必须我批准；默认只做验证命令：
+  nextflow run main.nf -preview -params-file runs/TEMPLATE_RUN/manifest.yaml
+  以及再用 CLI 扁平参数跑一次 -preview（用 tmp 参数即可）
+- 每完成阶段，在聊天里给一条人类可读log示例（time/actor/location/action/files_changed/commands_run/outputs_generated/decision），不要写入 runs 目录。
+
+输出要求：
+- Approved 前不要写文件不执行命令。
+- Approved 后执行修改与验证，最后报告：两种运行方式是否都 preview 通过；若失败给出具体报错与最小修复建议。

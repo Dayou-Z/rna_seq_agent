@@ -1,0 +1,66 @@
+你是我的 bulk RNA-seq（Salmon-only, PE-only）agent。当前目录：projects/rna_seq_agent
+
+Step3.3 目标：实现真实差异表达（DE）脚本并接入 Nextflow 的 EXP_DE，支持三种方法：edgeR / DESeq2 / limma-voom。输出固定列并保证可在 mock 数据上验证。
+
+输入（来自 main.nf locals，兼容 CLI flat 与 nested params-file）：
+- OUTDIR
+- SAMPLE_SHEET
+- DE_METHOD (edgeR|DESeq2|limma)
+- CONTRAST (treated,control)
+- RUN_ID, SEED
+- tximport 产物固定路径：OUTDIR/downstream/tximport/txi.rds
+
+输出（固定）：
+- OUTDIR/downstream/de/de_results.tsv
+  必须列：gene, log2FC, pvalue, padj, baseMean
+- （建议）OUTDIR/downstream/de/de_summary.tsv（记录 sample_count/method/contrast/run_id/seed/gene_count/filtering 等）
+
+实现要求：
+1) 新建 scripts/de.R（不要再用 placeholder 名），并保留 scripts/de_placeholder.R（可选：留着或删除，优先留着方便对照）
+2) scripts/de.R 行为：
+   - 读取 sample_sheet（至少用到 id 与 condition；replicate 可忽略）
+   - 检查 contrast 两组在 condition 中都存在且每组>=1
+   - 读取 txi.rds（tximport list）
+   - 根据 DE_METHOD 分流：
+     A) DESeq2：
+        - DESeqDataSetFromTximport(txi, colData, design=~condition)
+        - DESeq()
+        - results(contrast=c("condition", treated, control))
+        - 输出 gene_id、log2FoldChange->log2FC、pvalue、padj、baseMean
+     B) edgeR：
+        - counts <- txi$counts
+        - DGEList(counts, group=condition)
+        - 使用 filterByExpr（推荐）或 manifest 的 min_counts/min_samples（如果可得）
+        - calcNormFactors (TMM)
+        - model.matrix(~condition)
+        - estimateDisp, glmQLFit + glmQLFTest（或 glmFit + glmLRT 也行）
+        - 输出 gene, log2FC, pvalue, padj；baseMean 输出 NA（并在 summary 说明）
+     C) limma-voom：
+        - counts <- txi$counts
+        - DGEList + calcNormFactors
+        - design <- model.matrix(~condition)
+        - v <- voom(dge, design)
+        - fit <- lmFit(v, design); fit <- eBayes(fit)
+        - topTable(coef="condition<treated>", number=Inf, sort.by="none") 或基于 contrast 的 coef
+        - 输出 gene, log2FC, pvalue, padj；baseMean 输出 NA（并在 summary 说明）
+   - 统一 padj 使用 BH（如果某方法返回 adj.P.Val，映射到 padj）
+   - 结果输出排序建议：padj 升序，其次 |log2FC| 降序
+3) main.nf 最小改动：
+   - EXP_DE 改为调用 scripts/de.R
+   - 输入：txi.rds + sample_sheet；参数：DE_METHOD/CONTRAST/RUN_ID/SEED/OUTDIR
+   - publishDir 输出到 OUTDIR/downstream/de
+4) README.md 更新：
+   - 说明 EXP_DE 真实实现已支持 3 方法
+   - 说明 baseMean：DESeq2 提供真实 baseMean；edgeR/limma 输出 NA（避免含义不一致）
+5) 最小验证（必须做，命令需我批准）：
+   - 使用 /tmp/rna_seq_agent_step31_mock 作为 outdir（里面已有 downstream/tximport/txi.rds）
+   - 分别用 DESeq2/edgeR/limma 运行 scripts/de.R，生成 de_results.tsv，并展示前10行与列名
+   - nextflow preview 再跑一次确保 wiring 没破
+
+严格约束：
+- 先输出 Plan / Commands to run / Files to change，等待我回复 Approved 后再改文件/跑命令。
+- 每完成阶段（脚本实现、main.nf 接入、README 更新、验证），在聊天里输出一条人类可读log示例（time/actor/location/action/files_changed/commands_run/outputs_generated/decision），不要写入 runs/<run_id>/agent_log。
+
+输出要求：
+- Approved 前不改文件不执行命令。
+- Approved 后执行并汇总：三种方法是否都通过、输出列是否一致、Nextflow preview 是否通过。

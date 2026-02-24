@@ -1,0 +1,47 @@
+# Runtime metadata and caches
+.nextflow/
+.nextflow*
+work/
+cache/
+.cache/
+
+# Local package/env caches
+.conda/
+.mamba/
+
+# Run outputs (keep template scaffolds only)
+runs/*
+!runs/.gitkeep
+!runs/template/
+!runs/template/**
+!runs/TEMPLATE_RUN/
+!runs/TEMPLATE_RUN/**
+
+# Local inputs, references, and heavy bioinformatics artifacts
+input_data/
+**/refs/
+**/ref/
+**/reference/
+**/references/
+*.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
+*.sra
+*.bam
+*.sam
+*.cram
+*.gtf
+*.gtf.gz
+*.gff
+*.gff3
+*.fa
+*.fasta
+*.fa.gz
+*.fasta.gz
+*salmon_index*
+
+# Logs and transient local notes
+logs/
+*.log
+*.tmp

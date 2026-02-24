@@ -1,0 +1,47 @@
+你是我的 bulk RNA-seq（Salmon-only, PE-only）agent。当前目录：projects/rna_seq_agent
+
+Step3.1 目标：把现有 scripts/merge_salmon.py 从 transcript-level 占位升级为基于 tx2gene 的 gene-level 聚合，并把输出文件名固定为：
+- OUTDIR/matrices/gene_counts.tsv
+- OUTDIR/matrices/gene_tpm.tsv
+
+输入与来源：
+- per-sample salmon quant.sf 位于：OUTDIR/quant/<sample_id>/quant.sf
+- tx2gene 路径来自 params（兼容层已实现）：TX2GENE（可来自 CLI 或 params-file）
+- 样本列表来自 sample_sheet（已实现解析）：SAMPLE_SHEET（id/condition/replicate/fastq_1/fastq_2）
+
+实现要求（必须满足）：
+1) merge_salmon.py 实现 gene-level 聚合逻辑：
+   - 读取 tx2gene.tsv：至少两列，transcript_id 和 gene_id（允许有 header；需要健壮处理）
+   - 对每个样本 quant.sf 读取至少 Name, TPM, NumReads
+   - 将 transcript-level NumReads 按 gene_id sum 得到 gene_counts
+   - 将 transcript-level TPM 按 gene_id sum 得到 gene_tpm
+   - 对 quant.sf 中找不到 tx2gene 映射的 transcript：默认丢弃，并统计 dropped_tx_count（写到 stderr 或打印日志）
+2) 输出矩阵 TSV：
+   - 行：gene_id
+   - 列：sample_id（顺序按 sample_sheet 出现顺序）
+   - gene_counts 输出可为浮点但建议保留合理精度（或 round 到 3 位）；不要强制转 int（避免小数/偏差争议）
+3) 增加 sanity checks（打印到 stdout）：
+   - 每个样本：sum_tx_reads vs sum_gene_counts，差值与 dropped_tx_reads
+   - 映射覆盖率：mapped_tx / total_tx
+   - 输出维度：genes x samples
+4) main.nf 更新（最小改动）：
+   - QUANT_MERGE_GENE_COUNTS 与 QUANT_MERGE_GENE_TPM 的输出路径改为 matrices/gene_counts.tsv 与 matrices/gene_tpm.tsv
+   - 如果当前 merge step 只跑一次即可同时生成两个文件，允许合并成一个 process（但仅当不会破坏固定 process 名；如果要保留两个 process 名，请在两个 process 中调用同一个脚本但分别写不同输出，或让一个 process产出两个文件并将另一个 process 变成 passthrough 占位——优先选择“最小侵入、最少重构”的方案）
+5) README.md 更新：明确 matrices 输出文件名已改为 gene_counts.tsv / gene_tpm.tsv，并说明 tx2gene 必须提供
+6) 验证：
+   - 不跑真实数据分析链路，但要做可执行的“最小验证”：
+     a) 如果 /tmp/rna_seq_agent_step25/out/quant/ 下存在 quant.sf，则用它跑一次 merge 脚本并生成 matrices 输出（命令需我批准）
+     b) 如果没有真实 quant.sf，则在 /tmp 下创建一个极小 mock 示例（2 samples、少量 transcript），用 merge_salmon.py 跑通，并展示输出的前几行（命令需我批准）
+
+严格约束：
+- 先输出 Plan / Commands to run / Files to change，等待我回复 Approved 后才能写文件/执行命令。
+- 所有命令必须我批准；默认命令包括（按需要选择）：
+  - python scripts/merge_salmon.py --outdir ... --tx2gene ... --sample_sheet ...
+  - micromamba run -n py_plots python ...（如果你要在指定环境运行）
+- 每完成一个阶段（代码修改、main.nf 更新、README 更新、最小验证），在聊天里给一条人类可读log示例，字段必须包含：
+  time, actor, location, action, files_changed, commands_run, outputs_generated, decision
+  注意：只在聊天输出，不写入 runs/<run_id>/agent_log。
+
+输出要求：
+- Approved 前只输出计划/命令/文件清单，不改文件不运行命令。
+- Approved 后执行并验证；最后汇总：gene-level 聚合是否完成、输出路径是否正确、sanity checks 是否打印、验证是否通过。

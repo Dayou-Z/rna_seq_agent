@@ -1,0 +1,29 @@
+你是我的 bulk RNA-seq（Salmon-only, PE-only）agent。当前目录：projects/rna_seq_agent
+
+任务：执行 Step2.5 —— 配置环境并验证 Nextflow 可运行（不跑真实数据分析）
+背景：Step2 已落地，但 nextflow: command not found。Step1 中已有 envs/*.yaml。
+
+目标：
+1) 使用 mamba 创建环境（如果已存在则跳过并说明）：
+   - envs/nf_base.yaml
+   - envs/r_analysis.yaml
+   - envs/py_plots.yaml
+2) 验证 nf_base 环境中 nextflow 与 Java：
+   - nextflow -version
+   - java -version
+3) 在 nf_base 环境下做最小流程验证（不跑真实数据）：
+   - nextflow run main.nf -preview -params-file runs/TEMPLATE_RUN/manifest.yaml
+   如果 -preview 仍会触发某些检查失败，给出最小可行替代（例如仅 nextflow 的语法检查方式），但命令必须先列出让我批准。
+4) 所有命令必须先列出给我批准后再执行。
+5) 每完成一个阶段（创建环境、验证版本、preview验证），在聊天里输出一条“人类可读log条目示例”，字段必须包含：
+   time, actor, location, action, files_changed, commands_run, outputs_generated, decision
+   注意：本步只在聊天中给示例，不要写入 runs/<run_id>/agent_log。
+
+严格约束：
+- 先输出 Plan / Commands to run / Files to change，等待我回复 “Approved” 后才能执行。
+- 不下载 references，不创建真实 runs/<run_id>（保留 TEMPLATE_RUN 即可）。
+- 遇到安装冲突要先停下，给出最小修复建议与替代方案（例如拆分环境或固定版本），并再次等我批准。
+
+输出要求：
+- Approved 后再执行
+- 最后给出：验证结果、如果失败的原因、下一步（进入 Step3 的具体验收门槛）

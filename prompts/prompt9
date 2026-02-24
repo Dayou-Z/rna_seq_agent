@@ -1,0 +1,67 @@
+你是我的 bulk RNA-seq（Salmon-only, PE-only）agent。当前目录：projects/rna_seq_agent
+
+Step4.1 目标：建立逐图出图脚本（Python），每张图一个独立脚本，可与 agent 交互迭代修改。完成 3 张图：
+- FIG_01_QC_OVERVIEW（基于 qc_metrics.tsv）
+- FIG_02_PCA（基于 gene_tpm.tsv + sample_sheet）
+- FIG_03_VOLCANO（基于 de_results.tsv）
+
+输入约定（从 OUTDIR 读取）：
+- QC metrics: OUTDIR/qc/qc_metrics.tsv
+- TPM matrix: OUTDIR/matrices/gene_tpm.tsv  (gene_id 行，sample_id 列)
+- DE results: OUTDIR/downstream/de/de_results.tsv (gene, log2FC, pvalue, padj, baseMean)
+- sample_sheet: 参数传入（路径），至少包含 id, condition
+
+输出约定（固定文件名）：
+- OUTDIR/figures/FIG_01_QC_OVERVIEW.png
+- OUTDIR/figures/FIG_02_PCA.png
+- OUTDIR/figures/FIG_03_VOLCANO.png
+
+实现要求：
+1) 新建脚本：
+   - analysis/plots/fig_01_qc_overview.py
+   - analysis/plots/fig_02_pca.py
+   - analysis/plots/fig_03_volcano.py
+   每个脚本统一 CLI 参数：
+   --outdir --sample_sheet --seed
+   其中 volcano 额外支持：--padj 0.05 --lfc 1.0 --label_top_n 15
+
+2) FIG_01_QC_OVERVIEW：
+   - 读取 qc_metrics.tsv（列固定：sample_id,total_sequences,gc_percent,duplication_percent,mean_sequence_length,fastqc_overall）
+   - 输出一个 overview 图（建议：每个指标一个散点/条形图，或简洁表格风格图）
+   - 若某列全 NA，则跳过该指标并在图标题/角落注记“metric missing”
+   - sample 按 condition 分组上色（来自 sample_sheet 的 condition；用 sample_id join）
+
+3) FIG_02_PCA：
+   - 读 gene_tpm.tsv；对 TPM 做 log1p
+   - 对每个 gene 做简单筛选：去掉全零/低方差（例如取 top 2000 variance genes，若不足则取全部）
+   - PCA（sklearn PCA 或 numpy SVD）
+   - 点按 condition 上色；输出 PC1/PC2 并标注方差解释比例
+
+4) FIG_03_VOLCANO：
+   - x=log2FC，y=-log10(padj)
+   - padj<=0 用一个很小的正数替代（比如 1e-300）
+   - 画阈值线（padj 与 |lfc|）
+   - label_top_n：按 padj 升序 + |log2FC| 降序综合排序标注 gene
+   - edgeR/limma 的 baseMean 为 NA 不影响绘图
+
+5) 更新 README.md：
+   - 增加 plotting 使用说明（如何运行 3 个脚本）
+   - 明确输入文件路径约定与输出位置
+
+6) 最小验证（命令需我批准）：
+   - 优先使用已有 /tmp/rna_seq_agent_step33_mock（如果它具备 matrices/ downstream/de/ qc/）
+   - 若不存在完整 outdir，则在 /tmp/rna_seq_agent_step41_mock/ 创建最小 mock：
+     - qc/qc_metrics.tsv（2 samples）
+     - matrices/gene_tpm.tsv（2 genes x 2 samples）
+     - downstream/de/de_results.tsv（2 genes）
+     - sample_sheet.tsv（2 samples with condition）
+   - 用 micromamba run -n py_plots 运行三个脚本并确认 png 生成（ls -l）
+
+严格约束：
+- 开始前先输出 Plan / Commands to run / Files to change，等待我回复 “Approved” 后才允许写文件/执行命令。
+- 每完成阶段（脚本实现、README 更新、验证），在聊天里输出一条人类可读log示例（time/actor/location/action/files_changed/commands_run/outputs_generated/decision），不要写入 runs/<run_id>/agent_log。
+- 本步不要改 main.nf pipeline 逻辑。
+
+输出要求：
+- Approved 前不改文件不执行命令。
+- Approved 后执行并汇总：三张图是否生成、缺失指标如何处理、后续如何进行“逐图交互微调”。

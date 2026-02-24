@@ -1,0 +1,33 @@
+你是我的 bulk RNA-seq（Salmon-only, PE-only）agent。当前目录：projects/rna_seq_agent
+
+任务：补齐结构化 QC 指标汇总表 qc_metrics.tsv（目前仓库与 /tmp 产物都没有）。
+背景：上游已有 QC_FASTQC 与 QC_MULTIQC 的骨架，但 MultiQC 只生成报告文件，未产出结构化表。
+
+目标：
+1) 新增脚本 scripts/qc_metrics_from_multiqc.py：
+   - 输入：OUTDIR/qc/multiqc/multiqc_data/
+   - 优先解析 multiqc_general_stats.txt（若存在）
+   - 若不存在则尝试 multiqc_data.json（若存在）
+   - 输出：OUTDIR/qc/qc_metrics.tsv
+   - 输出 schema（固定列，缺失填 NA）：
+     sample_id, total_sequences, gc_percent, duplication_percent, mean_sequence_length, fastqc_overall
+   - 要求健壮：对列名差异/缺失模块能容错；sample_id 从 MultiQC 的 sample 列提取
+2) 修改 main.nf（最小侵入，保持固定 process 名不变）：
+   - 在 QC_MULTIQC process 完成 multiqc 后，调用 qc_metrics_from_multiqc.py 生成 qc_metrics.tsv
+   - QC_MULTIQC 的 publishDir 里确保包含 multiqc 报告 + multiqc_data + qc_metrics.tsv
+3) README.md 更新：
+   - 说明 qc_metrics.tsv 来源（MultiQC 数据文件）与固定列 schema
+4) 最小验证（命令需我批准）：
+   - 若 /tmp/rna_seq_agent_step33_mock 或其他 /tmp 目录下存在 multiqc_data，则对该 outdir 运行脚本验证能生成 qc_metrics.tsv
+   - 若不存在，则创建一个极小 mock multiqc_general_stats.txt（2 samples）来验证脚本输出
+   - 另外跑一次 nextflow -preview 确保 wiring 未破坏
+
+严格约束：
+- 先输出 Plan / Commands to run / Files to change，等待我回复 Approved 后才能写文件/执行命令。
+- 命令必须我批准。
+- 每完成阶段（脚本实现、main.nf 更新、README 更新、验证），在聊天里输出一条人类可读log示例（time/actor/location/action/files_changed/commands_run/outputs_generated/decision），不要写入 runs/<run_id>/agent_log。
+- 不新增新的 Nextflow process 名（必须在 QC_MULTIQC 内完成 qc_metrics.tsv 生成）。
+
+输出要求：
+- Approved 前不改文件不执行命令。
+- Approved 后执行并汇总：qc_metrics.tsv 是否生成、schema 是否固定、对缺失列是否 NA、preview 是否通过。
